@@ -1,5 +1,9 @@
 # Reusable ranked benchmark for one GPU track. Called by benchmark-<track>.yml,
 # which Yukon dispatches for each submission (refs/heads/submissions/*).
+# At launch, h100-nvl is the sole active track in benchmark.json (one ranked
+# job per node at a time); h100-sxm, h200-sxm and h100-sxm-gpucpu remain
+# scaffolded candidate tracks and fail closed in Stage solver unless listed in
+# trusted/benchmark.json.
 #
 # Trust model:
 #   * This executor is called at @main (never the submission ref), and the
@@ -44,6 +48,7 @@ jobs:
       (inputs.track == 'h100-sxm' || inputs.track == 'h100-nvl' ||
        inputs.track == 'h200-sxm' || inputs.track == 'h100-sxm-gpucpu') &&
       (startsWith(github.ref, 'refs/heads/submissions/') ||
+       startsWith(github.ref, 'refs/heads/yukon/baseline/') ||
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     runs-on:
       - self-hosted
@@ -216,8 +221,8 @@ jobs:
           default_sha="$(git -C trusted rev-parse "origin/$DEFAULT_BRANCH")"
           submission_sha="$(git -C untrusted rev-parse HEAD)"
 
-          if [[ "$SUBMISSION_REF" == "refs/heads/$DEFAULT_BRANCH" && ( "$submission_sha" == "$harness_sha" || "$submission_sha" == "$default_sha" ) ]]; then
-            echo "default-branch baseline run ($submission_sha); skipping single-parent submission diff"
+          if [[ ( "$SUBMISSION_REF" == "refs/heads/$DEFAULT_BRANCH" || "$SUBMISSION_REF" == refs/heads/yukon/baseline/* ) && ( "$submission_sha" == "$harness_sha" || "$submission_sha" == "$default_sha" ) ]]; then
+            echo "baseline run ($SUBMISSION_REF @ $submission_sha); skipping single-parent submission diff"
             exit 0
           fi
 
