@@ -19,7 +19,7 @@
   "measured_trials": 5,
   "audit_samples_per_trial": 1024,
   "cpu_budget_cores": 2.0,
-  "init_timeout_s": 300,
+  "init_timeout_s": 15,
   "trial_timeout_s": 600,
   "thermal_gate_c": 55.0,
   "thermal_gate_max_wait_s": 180,

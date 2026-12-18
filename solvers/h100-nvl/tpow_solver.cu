@@ -21,9 +21,7 @@
 #include <cuda_runtime.h>
 #include <cute/arch/mma_sm90_gmma.hpp>
 
-#include <chrono>
 #include <cstdio>
-#include <thread>
 #include <utility>
 
 #include "tpow_solver.h"
@@ -1178,19 +1176,10 @@ int digest_batch(const DigestMidstate& dmid, uint64_t first, unsigned valid, int
 
 }  // namespace
 
-// Untimed idle at the top of tpow_init (memory/README.md, "Idle before READY"). A ranked run spawns
-// 8 workers (conformance + 2 warm-up + 5 measured) and must finish inside run_deadline_s = 1800:
-// 8 * 175 s + about 90-125 s of harness work = 1,490-1,525 s.
-static constexpr int kPreReadyIdleSeconds = 175;
-
 extern "C" int tpow_init(const tpow_params_t* params) {
     S.p = *params;
     const tpow_params_t& p = S.p;
     if (p.e != 64 || p.d != 4096 || p.h != 32 || p.m != 16 || p.hidden_layers != 4) return -1;
-    // No CUDA context exists yet, so the card sits at its lowest idle power while the die and the
-    // heatsink shed the previous trial's heat. Unconditional and identical for every worker; nothing
-    // about the runner, the trial index or the card is read.
-    std::this_thread::sleep_for(std::chrono::seconds(kPreReadyIdleSeconds));
     CK(cudaSetDeviceFlags(cudaDeviceScheduleBlockingSync));
     CK(cudaSetDevice(0));
     int least_prio = 0, greatest_prio = 0;
