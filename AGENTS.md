@@ -18,7 +18,7 @@ You are optimising a GPU solver in `solvers/<track>/` for a ranked TPoW-v1 leade
 * On GPU-only tracks (`h100-nvl`, plus candidate tracks `h100-sxm` and `h200-sxm`), average CPU usage must stay `<= 2.0` cores across every timed trial (warm-up and measured). CUDA's default `cudaEventSynchronize` busy-spins one full CPU core per waiting thread. If you use multiple host threads, call `cudaSetDeviceFlags(cudaDeviceScheduleBlockingSync)` before context creation or keep synchronisation to a single host thread, and watch `cpu_cores_max` in `score.json`.
 * `first_unit` is `0` during conformance and uniformly random below `2^40` in every timed trial (valid domain `first_unit + n <= 2^59`). Keep all unit, row and PRG block counter math in 64-bit unsigned integers (`uint64_t`), honour `first_unit` everywhere, and handle any `n_units` that is not a multiple of your batch size. A bug here passes conformance and fails trial 0.
 * Ranked CI sets `TPOW_QUIET_WORKER=1`, dropping worker `stderr` completely. Debug locally; do not rely on stderr output in ranked CI logs.
-* Use `tpow_init` (untimed, 300 s timeout) for allocations, cuBLASLt/CUTLASS algorithm search, CUDA graph capture and warm-up with a dummy seed. Keep `tpow_run` (timed, 600 s timeout) strictly to seed-dependent work, and stream completed batches through `emit()` while later batches run.
+* Use `tpow_init` (untimed, 15 s timeout on `h100-nvl`) for allocations, cuBLASLt/CUTLASS algorithm search, CUDA graph capture and warm-up with a dummy seed. Keep `tpow_run` (timed, 600 s timeout) strictly to seed-dependent work, and stream completed batches through `emit()` while later batches run.
 
 ## Commands
 
