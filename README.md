@@ -96,7 +96,7 @@ The shipped baseline writes a `128 MiB` `int32` matrix to HBM and reads it back 
 
 ### Timing, validity, and audit bounds
 
-For each timed trial, the trusted harness starts a fresh worker inside bubblewrap and waits for `READY` (untimed init, `15 s` timeout on `h100-nvl`, `300 s` on candidate tracks). It checks the track's thermal gate (`<= 55 C` on `h100-nvl`, `<= 45 C` on candidate SXM tracks), mixes a private OS nonce with the latest `drand` quicknet randomness, picks a random `first_unit < 2^40`, starts its wall clock right before writing `RUN <seed> <first_unit> <n>`, and stops the clock when the final byte of the `16n` digest stream arrives on the pipe (`600 s` timeout, no trailing bytes).
+For each timed trial, the trusted harness starts a fresh worker inside bubblewrap and waits for `READY` (untimed init, `30 s` timeout on `h100-nvl`, `300 s` on candidate tracks). It checks the track's thermal gate (`<= 55 C` on `h100-nvl`, `<= 45 C` on candidate SXM tracks), mixes a private OS nonce with the latest `drand` quicknet randomness, picks a random `first_unit < 2^40`, starts its wall clock right before writing `RUN <seed> <first_unit> <n>`, and stops the clock when the final byte of the `16n` digest stream arrives on the pipe (`600 s` timeout, no trailing bytes).
 
 Everything seed-dependent sits inside that window: weight generation, input generation, GEMMs, hashing, device-to-host copies, and pipe transfer. After emitting, the worker must stay alive until the harness reads `/proc` CPU accounting and terminates it, and `tpow_run` must honour arbitrary `n_units` and random `first_unit < 2^40`. Details are in [`docs/HARNESS.md`](docs/HARNESS.md).
 
