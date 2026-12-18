@@ -1,10 +1,9 @@
 #pragma once
 
 // 0: original 2x1 side (linear schedule); 1: ten 1x2 pairs;
-// 2: one 1x8 mid cluster and six 1x2 pairs.
-// 3: one 2x4 mid cluster (X shared along its rows, W along its columns) and six 1x2 pairs.
+// 2: one 2x4 mid cluster and six 1x2 pairs.
 #ifndef TPOW_SIDE_TOPO
-#define TPOW_SIDE_TOPO 3
+#define TPOW_SIDE_TOPO 2
 #endif
 #ifndef TPOW_STATIONARY_W
 #define TPOW_STATIONARY_W 1
@@ -22,7 +21,7 @@
 #define TPOW_STAGGER_T 15
 #endif
 #ifndef TPOW_USE_SAT
-#define TPOW_USE_SAT 0
+#define TPOW_USE_SAT 1
 #endif
 #ifndef TPOW_HOIST_MAPA
 #define TPOW_HOIST_MAPA 1
@@ -34,7 +33,7 @@
 #define TPOW_X_HINT 0
 #endif
 #ifndef TPOW_K_UNROLL
-#define TPOW_K_UNROLL 2
+#define TPOW_K_UNROLL 4
 #endif
 
 #ifdef __CUDACC__
@@ -45,10 +44,10 @@
 
 namespace tpow_schedule {
 
-static_assert(0 <= TPOW_SIDE_TOPO && TPOW_SIDE_TOPO <= 3);
+static_assert(0 <= TPOW_SIDE_TOPO && TPOW_SIDE_TOPO <= 2);
 static_assert(0 <= TPOW_STAGGER_T && TPOW_STAGGER_T < 16);
 constexpr unsigned kMainBlocks = 112;
-constexpr unsigned kMidBlocks = TPOW_SIDE_TOPO >= 2 ? 8 : 0;
+constexpr unsigned kMidBlocks = TPOW_SIDE_TOPO == 2 ? 8 : 0;
 constexpr unsigned kSideBlocks = 20 - kMidBlocks;
 constexpr unsigned kTilesPerBlock = 128;
 constexpr unsigned kRows = (kMainBlocks + kMidBlocks + kSideBlocks) * kTilesPerBlock / 16 * 192;
@@ -76,15 +75,9 @@ struct Tile {
     bool load_bias, reuse_w, reuse_x, x_evict_first;
 };
 
-// MID marks the mid grid; it distinguishes the 2x4 mid cluster from a portable 2x4 main cluster.
-template<int M, int N, bool MID = (M == 1 && N == 8)>
-SCHED_HD constexpr Tile tile_at(unsigned block, unsigned it) {
+template<int M, int N>
+SCHED_HD constexpr Tile tile_at(unsigned block, unsigned it, unsigned steps=kTilesPerBlock) {
     if constexpr (TPOW_STATIONARY_W && TPOW_SIDE_TOPO != 0) {
-        if constexpr (MID && M == 2) {
-            // Mid 2x4 takes columns 8..11 of both band-3 rows in the step band 3 reads them
-            // (same K rotation). The pairs launch later and are the final readers.
-            return {8 * it + 6 + block % 2, 8 + block / 2 % 4, 24, 0, it == 0, it != 0, false, false};
-        } else
         // Main assigns both halves of bands 0..2 and the low half of 3.
         // Splitting an octet into two portable clusters changes no coordinates.
         if constexpr (M == 2) {
@@ -100,25 +93,26 @@ SCHED_HD constexpr Tile tile_at(unsigned block, unsigned it) {
         } else {
             // With no mid grid the first eight side CTAs take its even row.
             constexpr unsigned tail = kSideBlocks - 4;
-            if constexpr (TPOW_SIDE_TOPO == 3) {
-                // Beside a 2x4 mid: two pairs per band-3 row on columns 12..15.
-                if (block < tail)
+            if (block < tail) {
+                // Mid covers columns 8..11 on both rows. Two side pairs cover the rest.
+                if constexpr (TPOW_SIDE_TOPO == 2)
                     return {8 * it + 6 + block / 4, 12 + block % 4, 24, 0,
-                            it == 0, it != 0, false, (block % 4) >= 2};
-            } else if (block < tail) {
-                // Four 1x2 pairs read the same band-3 row; only the last pair (col 14..15) evicts first.
+                            it == 0, it != 0, false, block % 4 >= 2};
                 bool evict_x = ((block % 8) >= 6);
                 return {8 * it + 6 + (block + kMidBlocks) / 8, 8 + block % 8, 24, 0,
                         it == 0, it != 0, false, evict_x};
             }
-            unsigned ph = it / 32, u = it % 32;
-            return {1024 + ((ph & 1) ? 31 - u : u), 4 * ph + block - tail, 0, ph & 1,
+            // The same four column groups cover steps/4 supplemental
+            // row tiles for any positive multiple of eight steps.
+            const unsigned n=steps/4;
+            unsigned ph = it / n, u = it % n;
+            return {8*steps + ((ph & 1) ? n-1-u : u), 4 * ph + block - tail, 0, ph & 1,
                     u == 0, u != 0, u == 0 && it != 0, ph == 3};
         }
     } else {
         // Linear comparison schedule. Each grid owns a disjoint row range.
-        constexpr bool main = M == 2 && N != 1 && !MID;
-        constexpr bool mid = MID;
+        constexpr bool main = M == 2 && N != 1;
+        constexpr bool mid = (M == 1 && N == 8);
         constexpr unsigned blocks = main ? kMainBlocks : mid ? kMidBlocks : kSideBlocks;
         constexpr unsigned first = main ? 0 : (kMainBlocks + (mid ? 0 : kMidBlocks)) * kTilesPerBlock / 16;
         unsigned tile = block + it * blocks, strip = tile / (16 * M), col = tile / M % 16;

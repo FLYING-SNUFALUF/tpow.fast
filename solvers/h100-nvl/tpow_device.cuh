@@ -255,18 +255,33 @@ TPOW_HD DigestMidstate make_digest_midstate(const SeedWords& sw) {
     return mid;
 }
 
+// Vectorized message loads from 4d577876-d770-4578-81dd-95222ae6c7e1.
 TPOW_HD void unit_digest_512_mid(const DigestMidstate& mid, uint64_t unit, const uint32_t* y32, uint8_t out[16]) {
     uint32_t st[8];
+#if defined(__CUDA_ARCH__)
+    const bool aligned16 = (reinterpret_cast<uintptr_t>(y32) & 15u) == 0u;
+#endif
     {
         uint32_t w[16];
 TPOW_UNROLL
         for (int i = 0; i < 10; ++i) w[i] = mid.w[i];
         w[10] = bswap32(static_cast<uint32_t>(unit));
         w[11] = bswap32(static_cast<uint32_t>(unit >> 32));
-        w[12] = bswap32(y32[0]);
-        w[13] = bswap32(y32[1]);
-        w[14] = bswap32(y32[2]);
-        w[15] = bswap32(y32[3]);
+#if defined(__CUDA_ARCH__)
+        if (aligned16) {
+            uint4 v0 = reinterpret_cast<const uint4*>(y32)[0];
+            w[12] = bswap32(v0.x);
+            w[13] = bswap32(v0.y);
+            w[14] = bswap32(v0.z);
+            w[15] = bswap32(v0.w);
+        } else
+#endif
+        {
+            w[12] = bswap32(y32[0]);
+            w[13] = bswap32(y32[1]);
+            w[14] = bswap32(y32[2]);
+            w[15] = bswap32(y32[3]);
+        }
 
         uint32_t a = mid.act[0], b = mid.act[1], c = mid.act[2], d = mid.act[3];
         uint32_t e = mid.act[4], f = mid.act[5], g = mid.act[6], h = mid.act[7];
@@ -299,14 +314,44 @@ TPOW_UNROLL
     uint32_t m[16];
     for (int blk = 0; blk < 7; ++blk) {
         const uint32_t* p = y32 + 4 + blk * 16;
+#if defined(__CUDA_ARCH__)
+        if (aligned16) {
+            const uint4* pv = reinterpret_cast<const uint4*>(p);
 TPOW_UNROLL
-        for (int i = 0; i < 16; ++i) m[i] = bswap32(p[i]);
+            for (int q = 0; q < 4; ++q) {
+                uint4 v = pv[q];
+                m[4 * q + 0] = bswap32(v.x);
+                m[4 * q + 1] = bswap32(v.y);
+                m[4 * q + 2] = bswap32(v.z);
+                m[4 * q + 3] = bswap32(v.w);
+            }
+        } else
+#endif
+        {
+TPOW_UNROLL
+            for (int i = 0; i < 16; ++i) m[i] = bswap32(p[i]);
+        }
         sha256_compress(st, m);
     }
 
     const uint32_t* tail = y32 + 116;
+#if defined(__CUDA_ARCH__)
+    if (aligned16) {
+        const uint4* tv = reinterpret_cast<const uint4*>(tail);
 TPOW_UNROLL
-    for (int i = 0; i < 12; ++i) m[i] = bswap32(tail[i]);
+        for (int q = 0; q < 3; ++q) {
+            uint4 v = tv[q];
+            m[4 * q + 0] = bswap32(v.x);
+            m[4 * q + 1] = bswap32(v.y);
+            m[4 * q + 2] = bswap32(v.z);
+            m[4 * q + 3] = bswap32(v.w);
+        }
+    } else
+#endif
+    {
+TPOW_UNROLL
+        for (int i = 0; i < 12; ++i) m[i] = bswap32(tail[i]);
+    }
     m[12] = 0x80000000u;
     m[13] = 0u;
     m[14] = 0u;
