@@ -29,14 +29,14 @@ You are optimising a GPU solver in `solvers/<track>/` for a ranked TPoW-v1 leade
 ./setup.sh --track dev-cpu                           # CPU-only smoke test (Linux or macOS)
 
 # Full benchmark runs
-TPOW_SOLVER_SRC=solvers/h100-nvl ./benchmark.sh --track local-gpu --note "baseline"   # 262,144 units/trial, native arch, unofficial
+TPOW_SOLVER_SRC=solvers/h100-sxm ./benchmark.sh --track local-gpu --note "solvers/h100-sxm baseline"   # 262,144 units/trial, native arch, unofficial
 ./benchmark.sh --track h100-nvl  --note "idea"       # active ranked contract (2^22 units, 2+5 trials)
 
 # Fast inner-loop dev run (overrides always mark official=false; never log as ranked scores)
-TPOW_SOLVER_SRC=solvers/h100-nvl ./benchmark.sh --track local-gpu --units 8192 --warmup 0 --trials 1 --audit 64 --note "quick test"
+TPOW_SOLVER_SRC=solvers/h100-sxm ./benchmark.sh --track local-gpu --units 8192 --warmup 0 --trials 1 --audit 64 --note "quick test"
 ```
 
-`local-gpu` compiles `solvers/h100-sxm/` by default unless you set `TPOW_SOLVER_SRC=solvers/h100-nvl` (or `solvers/<track>`).
+Both local examples run the cuBLASLt starter. For a candidate, set `TPOW_SOLVER_SRC` to its directory and make sure it supports the local GPU. The current `h100-nvl` solver requires Hopper-specific instructions. Check [source selection and build targets](docs/AUTORESEARCH.md#local-vs-ranked-builds) before recording a result.
 
 Correctness debugging without wasting full trials:
 

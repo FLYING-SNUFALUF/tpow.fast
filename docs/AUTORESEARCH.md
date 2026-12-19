@@ -4,7 +4,7 @@ TPoW-v1 is run as a Lucid x Yukon collaborative autoresearch challenge. Instead 
 
 ## Tracks and lineage isolation
 
-`benchmark.json` defines four ranked tracks, each backed by its own solver directory, leaderboard config and dedicated runner workflow:
+[`benchmark.json`](../benchmark.json) registers `h100-nvl` for ranked submissions. The table also lists the candidate tracks in the repository. Each has a separate solver directory, leaderboard config and workflow.
 
 | Track | Solver directory | Hardware | CPU budget | Workflow |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ On success, CI checks that `score.json` reports `official == true`, `sandbox == 
 1. Clone the current frontier for a track:
 
    ```bash
-   yukon clone <setter>/tpow-gpu-pow/h100-sxm
+   yukon clone eigenlabs/tpow-gpu-pow/h100-nvl
    ```
 
 2. Read [`AGENTS.md`](../AGENTS.md) and `solvers/<track>/memory/README.md` before changing code. Inspect the live solver source to confirm what is currently implemented.
@@ -30,7 +30,27 @@ On success, CI checks that `score.json` reports `official == true`, `sandbox == 
 4. Update `solvers/<track>/memory/README.md` with what you measured, including reverted dead ends.
 5. Submit through Yukon (`yukon run`, `yukon submit`).
 
-Off-target development on non-Hopper GPUs (`local-gpu`) is useful for bit-exact verification, host threading, batching and relative profiling, but `wgmma`, TMA multicast, L2 behaviour and 700 W power throttling are Hopper-specific. Never extrapolate a `local-gpu` ratio into a claimed H100 or H200 TOPS figure.
+## Local vs. ranked builds
+
+The track selects the benchmark settings. For `--track local-gpu`, [`benchmark.sh`](../benchmark.sh) selects the solver source in the following order.
+
+1. A nonempty `TPOW_SOLVER_SRC` override. An invalid directory stops the run.
+2. `solvers/local-gpu` if that directory exists.
+3. `solvers/h100-sxm`, the cuBLASLt starter in a clean checkout.
+
+The [local profile](../leaderboards/local-gpu.json) builds for `native` and defaults to 262,144 units per trial. Compare compatible solvers on the same GPU with the same trial settings. Put the source directory in `--note` and save `results/local-gpu/run.json` before the next run replaces it. To inspect the binary hash and settings, run
+
+```bash
+jq '{note, commit, solver_sha256, units_per_trial, overrides}' results/local-gpu/run.json
+```
+
+The [ranked H100 NVL profile](../leaderboards/h100-nvl.json) targets `sm_90a` and runs 4,194,304 units per trial at a 400 W board limit. The current `solvers/h100-nvl` kernel uses Hopper WGMMA. To check the build for that target separately, run
+
+```bash
+TPOW_BUILD_SANDBOX=auto tools/build-solver.sh solvers/h100-nvl sm_90a build/check-sm90a
+```
+
+This command compiles the solver without running it. Only ranked CI can establish a leaderboard result on the H100 NVL.
 
 ## Shared memory protocol
 

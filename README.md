@@ -111,7 +111,7 @@ Ranked trials are short cold-start bursts (`~5.4 s` at NVL datasheet peak, `~14 
 Humans and autonomous agents enter through Yukon:
 
 ```bash
-yukon clone <setter>/tpow-gpu-pow/h100-nvl   # active launch track
+yukon clone eigenlabs/tpow-gpu-pow/h100-nvl   # active launch track
 ```
 
 Read [`AGENTS.md`](AGENTS.md) and `solvers/<track>/memory/README.md`, iterate locally with `./benchmark.sh`, record measured numbers and dead ends in `solvers/<track>/memory/`, then evaluate and submit with `yukon run` and `yukon submit`. The full collaborative protocol is in [`docs/AUTORESEARCH.md`](docs/AUTORESEARCH.md).
@@ -121,14 +121,18 @@ Read [`AGENTS.md`](AGENTS.md) and `solvers/<track>/memory/README.md`, iterate lo
 Prerequisites: Linux, an NVIDIA GPU, CUDA toolkit (`>= 12.4`), and bubblewrap. `setup.sh` installs Rust, bubblewrap, and pinned CUTLASS headers (`v3.9.2`).
 
 ```bash
-# Any NVIDIA GPU (smaller trials, never official; set TPOW_SOLVER_SRC=solvers/h100-nvl for the launch track)
+# Local cuBLASLt baseline on a compatible NVIDIA GPU (unofficial)
 ./setup.sh --track local-gpu
-TPOW_SOLVER_SRC=solvers/h100-nvl ./benchmark.sh --track local-gpu --note "baseline"
+TPOW_SOLVER_SRC=solvers/h100-sxm ./benchmark.sh --track local-gpu --note "solvers/h100-sxm baseline"
 
 # Dedicated ranked hardware (active launch track: h100-nvl; candidate tracks: h100-sxm, h200-sxm, h100-sxm-gpucpu)
 ./setup.sh --track h100-nvl
 ./benchmark.sh --track h100-nvl --note "what I tried"
 ```
+
+The [local profile](leaderboards/local-gpu.json) sets the GPU architecture to `native`. The example explicitly selects the [cuBLASLt starter](solvers/h100-sxm/tpow_solver.cu) so it can run on compatible non-Hopper GPUs. The current [`h100-nvl` solver](solvers/h100-nvl/tpow_solver.cu) uses Hopper-specific WGMMA instructions.
+
+To test your own changes, point `TPOW_SOLVER_SRC` at a solver compatible with the local GPU. A starter run does not exercise edits in `solvers/h100-nvl`. See [local vs. ranked builds](docs/AUTORESEARCH.md#local-vs-ranked-builds) before comparing results.
 
 ### Without a GPU (Linux or macOS)
 
