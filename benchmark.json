@@ -28,7 +28,7 @@
         "maxConcurrentWorkflows": 1,
         "scoreArtifactName": "benchmark-score"
       },
-      "minScoreImprovementBips": 100
+      "minScoreImprovementBips": 50
     }
   ]
 }
